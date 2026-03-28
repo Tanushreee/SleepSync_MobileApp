@@ -22,4 +22,8 @@
         android:name="com.example.sleepsync.ui.notifications.NotificationsFragment"
         android:label="@string/title_notifications"
         tools:layout="@layout/fragment_notifications" />
+    <fragment
+        android:id="@+id/loginFragment"
+        android:name="com.example.sleepsync.ui.login.LoginFragment"
+        android:label="LoginFragment" />
 </navigation>
