@@ -21,40 +21,40 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="668dp"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="18dp">
 
             <!-- Top brand row -->
             <LinearLayout
-                android:layout_width="341dp"
-                android:layout_height="110dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/logoImage"
-                    android:layout_width="98dp"
-                    android:layout_height="93dp"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
                     android:background="@drawable/logo_bg_rounded"
-                    android:contentDescription="SleepSync Logo"
-                    android:padding="4dp"
+                    android:padding="6dp"
                     android:scaleType="centerInside"
-                    android:src="@drawable/logo" />
+                    android:src="@drawable/logo"
+                    android:contentDescription="SleepSync Logo" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="12dp"
                     android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/appName"
-                        android:layout_width="185dp"
-                        android:layout_height="match_parent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
                         android:text="SleepSync"
                         android:textColor="#FFFFFF"
-                        android:textSize="30sp"
+                        android:textSize="28sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -63,7 +63,7 @@
                         android:layout_height="wrap_content"
                         android:text="Gentle insights. Better nights."
                         android:textColor="#F5E9FF"
-                        android:textSize="15sp" />
+                        android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -71,11 +71,11 @@
                 android:id="@+id/signInTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:layout_marginBottom="16dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="14dp"
                 android:text="Sign in"
                 android:textColor="#FFFFFF"
-                android:textSize="28sp"
+                android:textSize="26sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
@@ -98,18 +98,18 @@
                 android:layout_marginBottom="20dp"
                 android:text="New here? Create an account"
                 android:textColor="#FFFFFF"
-                android:textDecorationLine="underline"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
+            <!-- Email -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="6dp"
                 android:text="Email"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:layout_marginBottom="6dp" />
 
             <EditText
                 android:id="@+id/emailEditText"
@@ -117,13 +117,13 @@
                 android:layout_height="48dp"
                 android:background="@drawable/input_bg"
                 android:hint="demo@sleepsync.com"
-                android:hintTextColor="#F3E7FF"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F3E7FF"
                 android:inputType="textEmailAddress"
                 android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#F3E7FF" />
+                android:paddingEnd="14dp" />
 
+            <!-- Password -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -140,12 +140,11 @@
                 android:layout_height="48dp"
                 android:background="@drawable/input_bg"
                 android:hint="••••••••"
-                android:hintTextColor="#F3E7FF"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F3E7FF"
                 android:inputType="textPassword"
                 android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#F3E7FF" />
+                android:paddingEnd="14dp" />
 
             <CheckBox
                 android:id="@+id/rememberMeCheckBox"
@@ -161,12 +160,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
                 android:layout_marginTop="14dp"
-                android:layout_marginBottom="4dp"
                 android:backgroundTint="#E9E4EB"
                 android:text="Sign in"
                 android:textAllCaps="false"
                 android:textColor="#9D53CC"
-                android:textSize="20sp"
+                android:textSize="18sp"
                 android:textStyle="bold"
                 app:cornerRadius="10dp" />
 
