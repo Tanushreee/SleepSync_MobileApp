@@ -19,7 +19,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         val webView: WebView = binding.cameraWebView
         webView.settings.javaScriptEnabled = true
-        webView.loadUrl("http://10.201.24.244")
+        webView.loadUrl("http://172.20.10.6")
     }
 
     override fun onDestroyView() {
