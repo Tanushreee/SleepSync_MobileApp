@@ -45,24 +45,24 @@
                     android:id="@+id/babyName"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:hint="Baby Name"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#F3E7FF"
-                    android:background="@drawable/input_bg"
                     android:layout_marginTop="10dp"
-                    android:padding="12dp" />
+                    android:background="@drawable/input_bg"
+                    android:hint="Baby Name"
+                    android:padding="12dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#F3E7FF" />
 
                 <EditText
                     android:id="@+id/babyAge"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/input_bg"
                     android:hint="Age (months)"
                     android:inputType="number"
+                    android:padding="12dp"
                     android:textColor="#FFFFFF"
-                    android:textColorHint="#F3E7FF"
-                    android:background="@drawable/input_bg"
-                    android:layout_marginTop="10dp"
-                    android:padding="12dp" />
+                    android:textColorHint="#F3E7FF" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -92,16 +92,16 @@
                     android:id="@+id/rockerSwitch"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="Rocker On"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="10dp" />
+                    android:textColor="#FFFFFF" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:text="Speed"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="12dp" />
+                    android:textColor="#FFFFFF" />
 
                 <SeekBar
                     android:id="@+id/rockerSpeed"
@@ -111,9 +111,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:text="Intensity"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="12dp" />
+                    android:textColor="#FFFFFF" />
 
                 <SeekBar
                     android:id="@+id/rockerIntensity"
@@ -148,16 +148,16 @@
                     android:id="@+id/musicSwitch"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="Music On"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="10dp" />
+                    android:textColor="#FFFFFF" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:text="Volume"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="12dp" />
+                    android:textColor="#FFFFFF" />
 
                 <SeekBar
                     android:id="@+id/musicVolume"
@@ -192,21 +192,38 @@
                     android:id="@+id/lightSwitch"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="LED On"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="10dp" />
+                    android:textColor="#FFFFFF" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:text="Brightness"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="12dp" />
+                    android:textColor="#FFFFFF" />
 
                 <SeekBar
                     android:id="@+id/brightness"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:max="100" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Color"
+                    android:textColor="#FFFFFF" />
+
+                <Spinner
+                    android:id="@+id/colorSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/input_bg"
+                    android:padding="8dp"
+                    android:popupBackground="#FFFFFF" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -236,12 +253,12 @@
                     android:id="@+id/email"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:hint="Email"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#F3E7FF"
-                    android:background="@drawable/input_bg"
                     android:layout_marginTop="10dp"
-                    android:padding="12dp" />
+                    android:background="@drawable/input_bg"
+                    android:hint="Email"
+                    android:padding="12dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#F3E7FF" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -252,12 +269,12 @@
             android:layout_height="50dp"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="24dp"
+            android:backgroundTint="#D14D72"
             android:text="Log Out"
             android:textAllCaps="false"
-            android:textStyle="bold"
-            android:textSize="18sp"
             android:textColor="#FFFFFF"
-            android:backgroundTint="#D14D72"
+            android:textSize="18sp"
+            android:textStyle="bold"
             app:cornerRadius="12dp" />
 
     </LinearLayout>

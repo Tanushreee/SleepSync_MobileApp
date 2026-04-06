@@ -2,11 +2,174 @@ package com.example.sleepsync.ui.settings
 
 import android.os.Bundle
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.SeekBar
+import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.example.sleepsync.R
+import com.example.sleepsync.databinding.FragmentSettingsBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
 
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
+
+    private var _binding: FragmentSettingsBinding? = null
+    private val binding get() = _binding!!
+
+    companion object {
+        private const val ESP32_URL = "http://172.20.10.3"
+        private const val PREFS_NAME = "SleepSyncPrefs"
+
+        private const val KEY_LED_ON = "led_is_on"
+        private const val KEY_LED_BRIGHTNESS = "led_brightness"
+        private const val KEY_LED_COLOR = "led_color"
+    }
+
+    private val colorOptions = listOf("Purple", "Blue", "Pink", "White", "Warm White")
+
+    private val colorMap = mapOf(
+        "Purple" to "#d98eff",
+        "Blue" to "#6ec6ff",
+        "Pink" to "#ff8cc8",
+        "White" to "#ffffff",
+        "Warm White" to "#ffdba8"
+    )
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        _binding = FragmentSettingsBinding.bind(view)
+
+        val prefs = requireContext().getSharedPreferences(PREFS_NAME, 0)
+
+        val savedIsOn = prefs.getBoolean(KEY_LED_ON, true)
+        val savedBrightness = prefs.getInt(KEY_LED_BRIGHTNESS, 80)
+        val savedColorName = prefs.getString(KEY_LED_COLOR, "Purple") ?: "Purple"
+
+        setupColorSpinner(savedColorName)
+
+        binding.lightSwitch.isChecked = savedIsOn
+        binding.brightness.progress = savedBrightness
+        binding.brightness.isEnabled = savedIsOn
+        binding.colorSpinner.isEnabled = savedIsOn
+
+        binding.lightSwitch.setOnCheckedChangeListener { _, isChecked ->
+            binding.brightness.isEnabled = isChecked
+            binding.colorSpinner.isEnabled = isChecked
+
+            prefs.edit()
+                .putBoolean(KEY_LED_ON, isChecked)
+                .apply()
+
+            sendLedSettingsToEsp32(
+                isOn = isChecked,
+                brightness = binding.brightness.progress,
+                colorHex = getSelectedColorHex()
+            )
+        }
+
+        binding.brightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                prefs.edit()
+                    .putInt(KEY_LED_BRIGHTNESS, progress)
+                    .apply()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                sendLedSettingsToEsp32(
+                    isOn = binding.lightSwitch.isChecked,
+                    brightness = binding.brightness.progress,
+                    colorHex = getSelectedColorHex()
+                )
+            }
+        })
+    }
+
+    private fun setupColorSpinner(savedColorName: String) {
+        val adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_item,
+            colorOptions
+        )
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.colorSpinner.adapter = adapter
+
+        val savedIndex = colorOptions.indexOf(savedColorName).takeIf { it >= 0 } ?: 0
+        binding.colorSpinner.setSelection(savedIndex)
+
+        binding.colorSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val selectedColorName = colorOptions[position]
+
+                requireContext()
+                    .getSharedPreferences(PREFS_NAME, 0)
+                    .edit()
+                    .putString(KEY_LED_COLOR, selectedColorName)
+                    .apply()
+
+                if (_binding != null) {
+                    sendLedSettingsToEsp32(
+                        isOn = binding.lightSwitch.isChecked,
+                        brightness = binding.brightness.progress,
+                        colorHex = getSelectedColorHex()
+                    )
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun getSelectedColorHex(): String {
+        val selectedName = binding.colorSpinner.selectedItem?.toString() ?: "Purple"
+        return colorMap[selectedName] ?: "#d98eff"
+    }
+
+    private fun sendLedSettingsToEsp32(isOn: Boolean, brightness: Int, colorHex: String) {
+        lifecycleScope.launch {
+            val message = withContext(Dispatchers.IO) {
+                try {
+                    val urlString = if (!isOn) {
+                        "$ESP32_URL/led/set?mode=off"
+                    } else {
+                        val encodedColor = URLEncoder.encode(colorHex, "UTF-8")
+                        "$ESP32_URL/led/set?color=$encodedColor&brightness=$brightness&mode=indefinite"
+                    }
+
+                    val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 5000
+                        readTimeout = 5000
+                    }
+
+                    val code = connection.responseCode
+                    connection.disconnect()
+
+                    if (code in 200..299) {
+                        "Saved to ESP32"
+                    } else {
+                        "ESP32 request failed: HTTP $code"
+                    }
+                } catch (e: Exception) {
+                    "Error: ${e.localizedMessage ?: "Unknown error"}"
+                }
+            }
+
+            if (isAdded) {
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 }
