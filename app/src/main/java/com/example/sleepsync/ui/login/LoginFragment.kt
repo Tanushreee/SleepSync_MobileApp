@@ -1,12 +1,10 @@
 package com.example.sleepsync.ui.login
 
+import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import android.util.Patterns
 import android.view.View
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.TextView
 import android.widget.Toast
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -23,7 +21,6 @@ import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-
 class LoginFragment : Fragment(R.layout.fragment_login) {
 
     private var _binding: FragmentLoginBinding? = null
@@ -32,6 +29,12 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
     private lateinit var auth: FirebaseAuth
     private lateinit var credentialManager: CredentialManager
 
+    companion object {
+        private const val TAG = "LoginFragment"
+        private const val PREFS_NAME = "SleepSyncPrefs"
+        private const val KEY_REMEMBER_ME = "remember_me"
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -39,97 +42,141 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
         auth = FirebaseAuth.getInstance()
         credentialManager = CredentialManager.create(requireContext())
 
-        val emailEditText: EditText = binding.emailEditText
-        val passwordEditText: EditText = binding.passwordEditText
-        val signInButton: Button = binding.signInButton
-        val googleButton: Button = binding.googleButton
-        val rememberMeCheckBox: CheckBox = binding.rememberMeCheckBox
-        val createAccountText: TextView = binding.createAccountText
+        loadRememberMeState()
 
-        signInButton.setOnClickListener {
-            val email = emailEditText.text.toString().trim()
-            val password = passwordEditText.text.toString().trim()
-
-            if (email.isEmpty()) {
-                emailEditText.error = "Enter your email"
-                return@setOnClickListener
-            }
-
-            if (password.isEmpty()) {
-                passwordEditText.error = "Enter your password"
-                return@setOnClickListener
-            }
-
-            auth.signInWithEmailAndPassword(email, password)
-                .addOnCompleteListener { task ->
-                    if (task.isSuccessful) {
-                        Toast.makeText(
-                            requireContext(),
-                            "Login successful",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
-                        findNavController().navigate(R.id.navigation_home)
-                    } else {
-                        Toast.makeText(
-                            requireContext(),
-                            task.exception?.message ?: "Login failed",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
+        if (auth.currentUser != null) {
+            navigateToHome()
+            return
         }
 
-        googleButton.setOnClickListener {
+        binding.signInButton.setOnClickListener {
+            signInWithEmail()
+        }
+
+        binding.googleButton.setOnClickListener {
             launchGoogleSignIn()
         }
 
-        createAccountText.setOnClickListener {
-            val email = emailEditText.text.toString().trim()
-            val password = passwordEditText.text.toString().trim()
-
-            if (email.isEmpty()) {
-                emailEditText.error = "Enter your email"
-                return@setOnClickListener
-            }
-
-            if (password.isEmpty()) {
-                passwordEditText.error = "Enter your password"
-                return@setOnClickListener
-            }
-
-            auth.createUserWithEmailAndPassword(email, password)
-                .addOnCompleteListener { task ->
-                    if (task.isSuccessful) {
-                        Toast.makeText(
-                            requireContext(),
-                            "Account created",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
-                        findNavController().navigate(R.id.navigation_home)
-                    } else {
-                        Toast.makeText(
-                            requireContext(),
-                            task.exception?.message ?: "Sign up failed",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
+        binding.createAccountText.setOnClickListener {
+            createAccountWithEmail()
         }
 
-        rememberMeCheckBox.setOnCheckedChangeListener { _, isChecked ->
-            Toast.makeText(
-                requireContext(),
-                if (isChecked) "Remember me enabled" else "Remember me disabled",
-                Toast.LENGTH_SHORT
-            ).show()
+        binding.rememberMeCheckBox.setOnCheckedChangeListener { _, isChecked ->
+            saveRememberMeState(isChecked)
         }
     }
 
+    private fun signInWithEmail() {
+        val email = binding.emailEditText.text.toString().trim()
+        val password = binding.passwordEditText.text.toString().trim()
+
+        if (!validateInputs(email, password, requirePasswordLength = false)) return
+
+        setLoading(true)
+
+        auth.signInWithEmailAndPassword(email, password)
+            .addOnCompleteListener { task ->
+                setLoading(false)
+
+                if (task.isSuccessful) {
+                    Toast.makeText(requireContext(), "Login successful", Toast.LENGTH_SHORT).show()
+                    navigateToHome()
+                } else {
+                    Log.e(TAG, "Email login failed", task.exception)
+                    Toast.makeText(
+                        requireContext(),
+                        task.exception?.localizedMessage ?: "Login failed",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+    }
+
+    private fun createAccountWithEmail() {
+        val email = binding.emailEditText.text.toString().trim()
+        val password = binding.passwordEditText.text.toString().trim()
+
+        if (!validateInputs(email, password, requirePasswordLength = true)) return
+
+        setLoading(true)
+
+        auth.createUserWithEmailAndPassword(email, password)
+            .addOnCompleteListener { task ->
+                setLoading(false)
+
+                if (task.isSuccessful) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Account created successfully",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    // Optional: clear fields
+                    binding.emailEditText.text?.clear()
+                    binding.passwordEditText.text?.clear()
+
+                    navigateToHome()
+                } else {
+                    Log.e(TAG, "Create account failed", task.exception)
+                    Toast.makeText(
+                        requireContext(),
+                        task.exception?.localizedMessage ?: "Could not create account",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+    }
+
+    private fun validateInputs(
+        email: String,
+        password: String,
+        requirePasswordLength: Boolean
+    ): Boolean {
+        binding.emailEditText.error = null
+        binding.passwordEditText.error = null
+
+        if (email.isEmpty()) {
+            binding.emailEditText.error = "Enter your email"
+            binding.emailEditText.requestFocus()
+            return false
+        }
+
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            binding.emailEditText.error = "Enter a valid email"
+            binding.emailEditText.requestFocus()
+            return false
+        }
+
+        if (password.isEmpty()) {
+            binding.passwordEditText.error = "Enter your password"
+            binding.passwordEditText.requestFocus()
+            return false
+        }
+
+        if (requirePasswordLength && password.length < 6) {
+            binding.passwordEditText.error = "Password must be at least 6 characters"
+            binding.passwordEditText.requestFocus()
+            return false
+        }
+
+        return true
+    }
+
     private fun launchGoogleSignIn() {
+        val serverClientId = try {
+            getString(R.string.default_web_client_id)
+        } catch (e: Exception) {
+            Toast.makeText(
+                requireContext(),
+                "Missing default_web_client_id",
+                Toast.LENGTH_LONG
+            ).show()
+            Log.e(TAG, "default_web_client_id missing", e)
+            return
+        }
+
         val googleIdOption = GetGoogleIdOption.Builder()
-            .setServerClientId(getString(R.string.default_web_client_id))
+            .setServerClientId(serverClientId)
             .setFilterByAuthorizedAccounts(false)
             .setAutoSelectEnabled(false)
             .build()
@@ -140,6 +187,8 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
+                setLoading(true)
+
                 val result = credentialManager.getCredential(
                     context = requireContext(),
                     request = request
@@ -156,6 +205,7 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
                     firebaseAuthWithGoogle(googleIdTokenCredential.idToken)
                 } else {
+                    setLoading(false)
                     Toast.makeText(
                         requireContext(),
                         "Unexpected credential type",
@@ -163,8 +213,8 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
                     ).show()
                 }
             } catch (e: Exception) {
-                Log.e("GOOGLE_SIGN_IN", "Google sign-in crashed", e)
-
+                setLoading(false)
+                Log.e(TAG, "Google sign-in crashed", e)
                 Toast.makeText(
                     requireContext(),
                     "Google sign-in failed: ${e.localizedMessage}",
@@ -179,6 +229,7 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
         try {
             auth.signInWithCredential(firebaseCredential).await()
+            setLoading(false)
 
             Toast.makeText(
                 requireContext(),
@@ -186,14 +237,40 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
                 Toast.LENGTH_SHORT
             ).show()
 
-            findNavController().navigate(R.id.navigation_home)
+            navigateToHome()
         } catch (e: Exception) {
+            setLoading(false)
+            Log.e(TAG, "Firebase Google auth failed", e)
             Toast.makeText(
                 requireContext(),
-                "Firebase auth failed: ${e.message}",
+                "Firebase auth failed: ${e.localizedMessage}",
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+
+    private fun setLoading(isLoading: Boolean) {
+        binding.signInButton.isEnabled = !isLoading
+        binding.googleButton.isEnabled = !isLoading
+        binding.createAccountText.isEnabled = !isLoading
+        binding.rememberMeCheckBox.isEnabled = !isLoading
+
+        binding.signInButton.text = if (isLoading) "Please wait..." else "Sign in"
+    }
+
+    private fun navigateToHome() {
+        findNavController().navigate(R.id.navigation_home)
+    }
+
+    private fun saveRememberMeState(enabled: Boolean) {
+        val prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_REMEMBER_ME, enabled).apply()
+    }
+
+    private fun loadRememberMeState() {
+        val prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val rememberMe = prefs.getBoolean(KEY_REMEMBER_ME, false)
+        binding.rememberMeCheckBox.isChecked = rememberMe
     }
 
     override fun onDestroyView() {

@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "758910797169",
+    "firebase_url": "https://sleepsync-auth-default-rtdb.firebaseio.com",
     "project_id": "sleepsync-auth",
     "storage_bucket": "sleepsync-auth.firebasestorage.app"
   },
@@ -13,6 +14,14 @@
         }
       },
       "oauth_client": [
+        {
+          "client_id": "758910797169-60rhtfkujf8nhv0bv2efp4db4th0ldjt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sleepsync",
+            "certificate_hash": "fd691812b9e568cd5aa676f1354c1467b920cc81"
+          }
+        },
         {
           "client_id": "758910797169-s12toqhscjjh90kec273lmpt3kpefts9.apps.googleusercontent.com",
           "client_type": 3

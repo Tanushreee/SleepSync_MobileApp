@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#050B2C">
@@ -11,6 +12,7 @@
         android:padding="16dp">
 
         <TextView
+            android:id="@+id/pageTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Notifications"
@@ -19,16 +21,28 @@
             android:textStyle="bold"
             android:layout_marginBottom="14dp" />
 
-        <!-- Red alert -->
+        <TextView
+            android:id="@+id/emptyState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="No alerts right now"
+            android:textColor="#F5E9FF"
+            android:textSize="16sp"
+            android:padding="12dp"
+            android:visibility="visible" />
+
         <LinearLayout
+            android:id="@+id/alertCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="#D14D72"
             android:padding="14dp"
-            android:layout_marginBottom="12dp">
+            android:layout_marginTop="12dp"
+            android:visibility="gone">
 
             <TextView
+                android:id="@+id/alertLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="RED ALERT"
@@ -37,301 +51,40 @@
                 android:textSize="13sp" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Abnormal movement detected."
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="17sp"
-                android:layout_marginTop="4dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="2 min ago"
-                android:textColor="#FFE6EE"
-                android:textSize="13sp"
-                android:layout_marginTop="6dp" />
-        </LinearLayout>
-
-        <!-- Notification 1 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#B666D2"
-            android:padding="14dp"
-            android:layout_marginBottom="12dp">
-
-            <TextView
+                android:id="@+id/alertTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Crying detected"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
-                android:textSize="17sp" />
+                android:textSize="18sp"
+                android:layout_marginTop="6dp" />
 
             <TextView
+                android:id="@+id/alertMessage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="SleepSync noticed crying and started soothing mode."
+                android:text="Waiting for Firebase..."
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="5 min ago"
-                    android:textColor="#F5E9FF"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/clearNotif1"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Clear"
-                    android:textAllCaps="false" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Notification 2 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#B666D2"
-            android:padding="14dp"
-            android:layout_marginBottom="12dp">
+                android:layout_marginTop="6dp" />
 
             <TextView
+                android:id="@+id/alertTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Rocker turned on"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="17sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="The rocker was turned on at 50% speed."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="12 min ago"
-                    android:textColor="#F5E9FF"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/clearNotif2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Clear"
-                    android:textAllCaps="false" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Notification 3 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#B666D2"
-            android:padding="14dp"
-            android:layout_marginBottom="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="White noise started"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="17sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="White noise began playing at 35% volume."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="18 min ago"
-                    android:textColor="#F5E9FF"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/clearNotif3"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Clear"
-                    android:textAllCaps="false" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Red alert -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#D14D72"
-            android:padding="14dp"
-            android:layout_marginBottom="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="RED ALERT"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="High temperature warning."
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="17sp"
-                android:layout_marginTop="4dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="26 min ago"
+                android:text="Timestamp"
                 android:textColor="#FFE6EE"
                 android:textSize="13sp"
-                android:layout_marginTop="6dp" />
-        </LinearLayout>
+                android:layout_marginTop="8dp" />
 
-        <!-- Notification 4 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#B666D2"
-            android:padding="14dp"
-            android:layout_marginBottom="12dp">
-
-            <TextView
+            <Button
+                android:id="@+id/clearAlertButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="LED brightness changed"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="17sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Lighting brightness was set to 80%."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="31 min ago"
-                    android:textColor="#F5E9FF"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/clearNotif4"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Clear"
-                    android:textAllCaps="false" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Notification 5 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#B666D2"
-            android:padding="14dp"
-            android:layout_marginBottom="24dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Sleep timer ended"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="17sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="The 30-minute sleep timer has ended."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="44 min ago"
-                    android:textColor="#F5E9FF"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/clearNotif5"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Clear"
-                    android:textAllCaps="false" />
-            </LinearLayout>
+                android:text="Clear"
+                android:textAllCaps="false"
+                android:layout_marginTop="10dp" />
         </LinearLayout>
 
     </LinearLayout>

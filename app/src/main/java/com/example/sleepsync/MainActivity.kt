@@ -1,6 +1,7 @@
 package com.example.sleepsync
 
 import android.os.Bundle
+import com.google.firebase.FirebaseApp
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration

@@ -8,8 +8,10 @@ import android.widget.SeekBar
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import com.example.sleepsync.R
 import com.example.sleepsync.databinding.FragmentSettingsBinding
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +92,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 )
             }
         })
+
+        binding.logoutButton.setOnClickListener {
+            FirebaseAuth.getInstance().signOut()
+
+            Toast.makeText(requireContext(), "Logged out", Toast.LENGTH_SHORT).show()
+
+            findNavController().navigate(R.id.loginFragment)
+        }
     }
 
     private fun setupColorSpinner(savedColorName: String) {
