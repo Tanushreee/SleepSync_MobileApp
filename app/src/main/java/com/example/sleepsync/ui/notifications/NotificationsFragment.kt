@@ -1,8 +1,13 @@
 package com.example.sleepsync.ui.notifications
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import androidx.core.app.NotificationCompat
 import androidx.fragment.app.Fragment
 import com.example.sleepsync.R
 import com.example.sleepsync.databinding.FragmentNotificationsBinding
@@ -16,16 +21,19 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
     private lateinit var database: DatabaseReference
     private lateinit var valueEventListener: ValueEventListener
 
+    private var notificationSent = false  // prevent spam
+
     companion object {
         private const val TAG = "NotificationsFragment"
         private const val DATABASE_URL = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
+        private const val CHANNEL_ID = "alerts_channel"
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentNotificationsBinding.bind(view)
 
-        Log.e(TAG, "onViewCreated started")
+        createNotificationChannel()
 
         binding.emptyState.visibility = View.VISIBLE
         binding.emptyState.text = "Loading notifications..."
@@ -36,39 +44,39 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
             .getReference("devices")
             .child("crib1")
 
-        Log.e(TAG, "Database reference created")
-
         valueEventListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                Log.e(TAG, "onDataChange fired")
-                Log.e(TAG, "snapshot exists = ${snapshot.exists()}")
-                Log.e(TAG, "snapshot value = ${snapshot.value}")
 
                 val alert = snapshot.child("alert").getValue(Boolean::class.java) ?: false
                 val message = snapshot.child("message").getValue(String::class.java) ?: "No alert"
-                val soundLevel = snapshot.child("soundLevel").getValue(Long::class.java)?.toInt() ?: 0
-                val loudHits = snapshot.child("loudHits").getValue(Long::class.java)?.toInt() ?: 0
-                val totalSamples = snapshot.child("totalSamples").getValue(Long::class.java)?.toInt() ?: 0
+                val peak = snapshot.child("peakToPeak").getValue(Long::class.java)?.toInt() ?: 0
                 val timestamp = snapshot.child("timestamp").getValue(Long::class.java) ?: 0L
 
-                Log.e(TAG, "alert = $alert")
-                Log.e(TAG, "message = $message")
-                Log.e(TAG, "soundLevel = $soundLevel")
-                Log.e(TAG, "loudHits = $loudHits")
-                Log.e(TAG, "totalSamples = $totalSamples")
-                Log.e(TAG, "timestamp = $timestamp")
+                Log.e(TAG, "alert=$alert message=$message peak=$peak")
 
-                if (alert) {
+                // ✅ KEEP ALERT UNTIL CLEARED (based on message)
+                if (message != "No alert") {
+
                     binding.alertCard.visibility = View.VISIBLE
                     binding.alertTitle.text = "Crying detected"
                     binding.alertMessage.text =
-                        "$message\nSound level: $soundLevel\nLoud hits: $loudHits / $totalSamples"
+                        "$message\nSound level: $peak"
                     binding.alertTime.text = "Timestamp: $timestamp"
                     binding.emptyState.visibility = View.GONE
+
+                    // 🔔 SEND NOTIFICATION (only once)
+                    if (!notificationSent && alert) {
+                        sendNotification("SleepSync", "Baby is crying!")
+                        notificationSent = true
+                    }
+
                 } else {
                     binding.alertCard.visibility = View.GONE
                     binding.emptyState.visibility = View.VISIBLE
                     binding.emptyState.text = "No alerts right now"
+
+                    // reset so next alert can notify again
+                    notificationSent = false
                 }
             }
 
@@ -76,20 +84,49 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
                 Log.e(TAG, "onCancelled: ${error.message}")
                 binding.alertCard.visibility = View.GONE
                 binding.emptyState.visibility = View.VISIBLE
-                binding.emptyState.text = "Failed to load notifications: ${error.message}"
+                binding.emptyState.text = "Failed to load notifications"
             }
         }
 
         database.addValueEventListener(valueEventListener)
-        Log.e(TAG, "Listener attached")
 
+        // 🧹 CLEAR BUTTON (this is now the ONLY reset)
         binding.clearAlertButton.setOnClickListener {
-            Log.e(TAG, "Clear button pressed")
             val updates = mapOf<String, Any>(
                 "alert" to false,
                 "message" to "No alert"
             )
             database.updateChildren(updates)
+        }
+    }
+
+    // 🔔 LOCAL NOTIFICATION WITH SOUND
+    private fun sendNotification(title: String, message: String) {
+        val builder = NotificationCompat.Builder(requireContext(), CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL) // 🔊 sound + vibration
+
+        val manager =
+            requireContext().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        manager.notify(1, builder.build())
+    }
+
+    // 📲 REQUIRED FOR ANDROID 8+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val name = "Alerts"
+            val descriptionText = "SleepSync alerts"
+            val importance = NotificationManager.IMPORTANCE_HIGH
+            val channel = NotificationChannel(CHANNEL_ID, name, importance)
+            channel.description = descriptionText
+
+            val manager =
+                requireContext().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
         }
     }
 
