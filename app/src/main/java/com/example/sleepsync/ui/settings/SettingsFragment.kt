@@ -25,7 +25,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private val binding get() = _binding!!
 
     companion object {
-        private const val ESP32_URL = "http://172.20.10.3"
+        private const val ESP32_URL = "http://172.20.10.5"
         private const val PREFS_NAME = "SleepSyncPrefs"
 
         private const val KEY_LED_ON = "led_is_on"

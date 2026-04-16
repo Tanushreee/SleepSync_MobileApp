@@ -12,6 +12,9 @@ import androidx.fragment.app.Fragment
 import com.example.sleepsync.R
 import com.example.sleepsync.databinding.FragmentNotificationsBinding
 import com.google.firebase.database.*
+import androidx.lifecycle.lifecycleScope
+import com.example.sleepsync.DeviceActionManager
+import kotlinx.coroutines.launch
 
 class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
 
@@ -68,6 +71,7 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
                     if (!notificationSent && alert) {
                         sendNotification("SleepSync", "Baby is crying!")
                         notificationSent = true
+                        runCryDetectedAutomations()
                     }
 
                 } else {
@@ -130,6 +134,43 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
         }
     }
 
+    private fun runCryDetectedAutomations() {
+        val automationRef = FirebaseDatabase
+            .getInstance(DATABASE_URL)
+            .getReference("automations")
+            .child("crib1")
+            .child("onCryDetected")
+
+        automationRef.get().addOnSuccessListener { snapshot ->
+
+            val ledEnabled = snapshot.child("led/enabled").getValue(Boolean::class.java) ?: false
+            val ledColor = snapshot.child("led/color").getValue(String::class.java) ?: "#d98eff"
+            val ledBrightness = snapshot.child("led/brightness").getValue(Int::class.java) ?: 80
+
+            val rockerEnabled = snapshot.child("rocker/enabled").getValue(Boolean::class.java) ?: false
+
+            val audioEnabled = snapshot.child("audio/enabled").getValue(Boolean::class.java) ?: false
+
+            viewLifecycleOwner.lifecycleScope.launch {
+
+                if (ledEnabled) {
+                    DeviceActionManager.setLed(
+                        isOn = true,
+                        brightness = ledBrightness,
+                        colorHex = ledColor
+                    )
+                }
+
+                if (rockerEnabled) {
+                    DeviceActionManager.startRocker(20) // you can make this dynamic later
+                }
+
+                if (audioEnabled) {
+                    DeviceActionManager.playAudio("lullaby") // optional, implement later
+                }
+            }
+        }
+    }
     override fun onDestroyView() {
         super.onDestroyView()
         if (::valueEventListener.isInitialized) {
