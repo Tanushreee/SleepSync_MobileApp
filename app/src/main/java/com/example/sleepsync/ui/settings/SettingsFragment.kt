@@ -9,9 +9,11 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import com.example.sleepsync.DeviceActionManager
 import com.example.sleepsync.R
 import com.example.sleepsync.databinding.FragmentSettingsBinding
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,6 +25,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
+
+    private val DATABASE_URL = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
+    private var lastAlertState = false
 
     companion object {
         private const val ESP32_URL = "http://172.20.10.5"
@@ -46,6 +51,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentSettingsBinding.bind(view)
+
+        startAutomationListener()
 
         val prefs = requireContext().getSharedPreferences(PREFS_NAME, 0)
 
@@ -93,11 +100,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             }
         })
 
+        binding.musicSwitch.setOnCheckedChangeListener { _, isChecked ->
+            lifecycleScope.launch {
+                val result = DeviceActionManager.setSpeaker(isChecked)
+                if (isAdded) {
+                    Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         binding.logoutButton.setOnClickListener {
             FirebaseAuth.getInstance().signOut()
-
             Toast.makeText(requireContext(), "Logged out", Toast.LENGTH_SHORT).show()
-
             findNavController().navigate(R.id.loginFragment)
         }
     }
@@ -174,6 +188,85 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
             if (isAdded) {
                 Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun startAutomationListener() {
+        val dbRef = FirebaseDatabase
+            .getInstance(DATABASE_URL)
+            .getReference("devices")
+            .child("crib1")
+
+        dbRef.child("alert").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val alert = snapshot.getValue(Boolean::class.java) ?: false
+
+                if (alert && !lastAlertState) {
+                    runCryDetectedAutomations()
+                }
+
+                lastAlertState = alert
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                if (isAdded) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Automation listener failed: ${error.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        })
+    }
+
+    private fun runCryDetectedAutomations() {
+        val automationRef = FirebaseDatabase
+            .getInstance(DATABASE_URL)
+            .getReference("automations")
+            .child("crib1")
+            .child("onCryDetected")
+
+        automationRef.get().addOnSuccessListener { snapshot ->
+
+            val ledEnabled =
+                snapshot.child("led/enabled").getValue(Boolean::class.java) ?: false
+
+            val rockerEnabled =
+                snapshot.child("rocker/enabled").getValue(Boolean::class.java) ?: false
+
+            val audioEnabled =
+                snapshot.child("audio/enabled").getValue(Boolean::class.java) ?: false
+
+            lifecycleScope.launch {
+                if (ledEnabled) {
+                    DeviceActionManager.setLed(
+                        isOn = true,
+                        brightness = binding.brightness.progress,
+                        colorHex = getSelectedColorHex()
+                    )
+                }
+
+                if (rockerEnabled) {
+                    DeviceActionManager.setRocker(
+                        isOn = true,
+                        speed = 180,
+                        direction = "forward"
+                    )
+                }
+
+                if (audioEnabled) {
+                    DeviceActionManager.setSpeaker(true)
+                }
+            }
+        }.addOnFailureListener { e ->
+            if (isAdded) {
+                Toast.makeText(
+                    requireContext(),
+                    "Failed to run automations: ${e.localizedMessage}",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

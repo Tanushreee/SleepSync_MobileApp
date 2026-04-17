@@ -7,13 +7,14 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.example.sleepsync.DeviceActionManager
 import com.example.sleepsync.R
 import com.example.sleepsync.databinding.FragmentNotificationsBinding
 import com.google.firebase.database.*
-import androidx.lifecycle.lifecycleScope
-import com.example.sleepsync.DeviceActionManager
 import kotlinx.coroutines.launch
 
 class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
@@ -24,7 +25,7 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
     private lateinit var database: DatabaseReference
     private lateinit var valueEventListener: ValueEventListener
 
-    private var notificationSent = false  // prevent spam
+    private var notificationSent = false
 
     companion object {
         private const val TAG = "NotificationsFragment"
@@ -49,37 +50,29 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
 
         valueEventListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-
                 val alert = snapshot.child("alert").getValue(Boolean::class.java) ?: false
                 val message = snapshot.child("message").getValue(String::class.java) ?: "No alert"
                 val peak = snapshot.child("peakToPeak").getValue(Long::class.java)?.toInt() ?: 0
                 val timestamp = snapshot.child("timestamp").getValue(Long::class.java) ?: 0L
 
-                Log.e(TAG, "alert=$alert message=$message peak=$peak")
+                Log.d(TAG, "alert=$alert message=$message peak=$peak")
 
-                // ✅ KEEP ALERT UNTIL CLEARED (based on message)
                 if (message != "No alert") {
-
                     binding.alertCard.visibility = View.VISIBLE
                     binding.alertTitle.text = "Crying detected"
-                    binding.alertMessage.text =
-                        "$message\nSound level: $peak"
+                    binding.alertMessage.text = "$message\nSound level: $peak"
                     binding.alertTime.text = "Timestamp: $timestamp"
                     binding.emptyState.visibility = View.GONE
 
-                    // 🔔 SEND NOTIFICATION (only once)
                     if (!notificationSent && alert) {
                         sendNotification("SleepSync", "Baby is crying!")
                         notificationSent = true
                         runCryDetectedAutomations()
                     }
-
                 } else {
                     binding.alertCard.visibility = View.GONE
                     binding.emptyState.visibility = View.VISIBLE
                     binding.emptyState.text = "No alerts right now"
-
-                    // reset so next alert can notify again
                     notificationSent = false
                 }
             }
@@ -94,7 +87,6 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
 
         database.addValueEventListener(valueEventListener)
 
-        // 🧹 CLEAR BUTTON (this is now the ONLY reset)
         binding.clearAlertButton.setOnClickListener {
             val updates = mapOf<String, Any>(
                 "alert" to false,
@@ -104,14 +96,13 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
         }
     }
 
-    // 🔔 LOCAL NOTIFICATION WITH SOUND
     private fun sendNotification(title: String, message: String) {
         val builder = NotificationCompat.Builder(requireContext(), CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL) // 🔊 sound + vibration
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
 
         val manager =
             requireContext().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -119,14 +110,15 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
         manager.notify(1, builder.build())
     }
 
-    // 📲 REQUIRED FOR ANDROID 8+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "Alerts"
-            val descriptionText = "SleepSync alerts"
-            val importance = NotificationManager.IMPORTANCE_HIGH
-            val channel = NotificationChannel(CHANNEL_ID, name, importance)
-            channel.description = descriptionText
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "SleepSync alerts"
+            }
 
             val manager =
                 requireContext().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -142,19 +134,21 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
             .child("onCryDetected")
 
         automationRef.get().addOnSuccessListener { snapshot ->
-
             val ledEnabled = snapshot.child("led/enabled").getValue(Boolean::class.java) ?: false
             val ledColor = snapshot.child("led/color").getValue(String::class.java) ?: "#d98eff"
             val ledBrightness = snapshot.child("led/brightness").getValue(Int::class.java) ?: 80
 
-            val rockerEnabled = snapshot.child("rocker/enabled").getValue(Boolean::class.java) ?: false
+            val rockerEnabled =
+                snapshot.child("rocker/enabled").getValue(Boolean::class.java) ?: false
 
-            val audioEnabled = snapshot.child("audio/enabled").getValue(Boolean::class.java) ?: false
+            val audioEnabled =
+                snapshot.child("audio/enabled").getValue(Boolean::class.java) ?: false
 
             viewLifecycleOwner.lifecycleScope.launch {
+                val messages = mutableListOf<String>()
 
                 if (ledEnabled) {
-                    DeviceActionManager.setLed(
+                    messages += DeviceActionManager.setLed(
                         isOn = true,
                         brightness = ledBrightness,
                         colorHex = ledColor
@@ -162,15 +156,36 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
                 }
 
                 if (rockerEnabled) {
-                    DeviceActionManager.startRocker(20) // you can make this dynamic later
+                    messages += DeviceActionManager.setRocker(
+                        isOn = true,
+                        speed = 180,
+                        direction = "forward"
+                    )
                 }
 
                 if (audioEnabled) {
-                    DeviceActionManager.playAudio("lullaby") // optional, implement later
+                    messages += DeviceActionManager.setSpeaker(true)
                 }
+
+                if (isAdded && messages.isNotEmpty()) {
+                    Toast.makeText(
+                        requireContext(),
+                        messages.joinToString(" | "),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }.addOnFailureListener {
+            if (isAdded) {
+                Toast.makeText(
+                    requireContext(),
+                    "Failed to load automations",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
+
     override fun onDestroyView() {
         super.onDestroyView()
         if (::valueEventListener.isInitialized) {
