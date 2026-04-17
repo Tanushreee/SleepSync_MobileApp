@@ -3,6 +3,7 @@ package com.example.sleepsync.ui.home
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.fragment.app.Fragment
 import com.example.sleepsync.R
 import com.example.sleepsync.UserPrefs
@@ -12,6 +13,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
+
+    private val cameraUrl = "http://172.20.10.6"
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -24,11 +27,49 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         val webView: WebView = binding.cameraWebView
         webView.settings.javaScriptEnabled = true
-        webView.loadUrl("http://172.20.10.6")
+        webView.settings.domStorageEnabled = true
+        webView.settings.loadsImagesAutomatically = true
+        webView.webViewClient = WebViewClient()
+
+        loadFreshCameraPage()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadFreshCameraPage()
+    }
+
+    override fun onPause() {
+        super.onPause()
+
+        _binding?.cameraWebView?.apply {
+            stopLoading()
+            loadUrl("about:blank")
+            onPause()
+        }
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        _binding?.cameraWebView?.apply {
+            stopLoading()
+            loadUrl("about:blank")
+            clearHistory()
+            removeAllViews()
+            destroy()
+        }
+
         _binding = null
+        super.onDestroyView()
+    }
+
+    private fun loadFreshCameraPage() {
+        _binding?.cameraWebView?.apply {
+            stopLoading()
+            loadUrl("about:blank")
+            clearCache(true)
+            clearHistory()
+            onResume()
+            loadUrl(cameraUrl)
+        }
     }
 }
