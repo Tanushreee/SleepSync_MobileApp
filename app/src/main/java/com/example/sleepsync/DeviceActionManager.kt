@@ -91,4 +91,13 @@ object DeviceActionManager {
             )
         )
     }
+
+    suspend fun setSpeakerTrack(track: Int): String = withContext(Dispatchers.IO) {
+        try {
+            val urlString = "$ESP32_URL/speaker/track?track=$track"
+            "Speaker track: ${sendGet(urlString)}"
+        } catch (e: Exception) {
+            "Speaker track error: ${e.localizedMessage ?: "Unknown error"}"
+        }
+    }
 }

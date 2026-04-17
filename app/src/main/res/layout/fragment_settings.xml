@@ -156,6 +156,22 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:text="Track"
+                    android:textColor="#FFFFFF" />
+
+                <Spinner
+                    android:id="@+id/musicTrackSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/input_bg"
+                    android:padding="8dp"
+                    android:popupBackground="#FFFFFF" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:text="Volume"
                     android:textColor="#FFFFFF" />
 
@@ -195,6 +211,14 @@
                     android:layout_marginTop="10dp"
                     android:text="LED On"
                     android:textColor="#FFFFFF" />
+
+                <Switch
+                    android:id="@+id/ambientSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Ambient Mode"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginTop="10dp"/>
 
                 <TextView
                     android:layout_width="wrap_content"
