@@ -5,6 +5,7 @@ import android.view.View
 import android.webkit.WebView
 import androidx.fragment.app.Fragment
 import com.example.sleepsync.R
+import com.example.sleepsync.UserPrefs
 import com.example.sleepsync.databinding.FragmentHomeBinding
 
 class HomeFragment : Fragment(R.layout.fragment_home) {
@@ -16,6 +17,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         super.onViewCreated(view, savedInstanceState)
 
         _binding = FragmentHomeBinding.bind(view)
+
+        val name = UserPrefs.getName(requireContext())
+        binding.homeTitle.text = "$name’s Live View 👶"
+        binding.homeSubtitle.text = "View $name in real-time."
 
         val webView: WebView = binding.cameraWebView
         webView.settings.javaScriptEnabled = true

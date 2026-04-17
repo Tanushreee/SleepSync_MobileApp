@@ -11,9 +11,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.example.sleepsync.DeviceActionManager
 import com.example.sleepsync.R
+import com.example.sleepsync.UserPrefs
 import com.example.sleepsync.databinding.FragmentSettingsBinding
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.*
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,13 +31,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
 
-    private val DATABASE_URL = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
+    private val databaseUrl = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
+    private val esp32Url = "http://172.20.10.5"
+
     private var lastAlertState = false
     private var hasSeenInitialAlertValue = false
     private var isRestoringState = false
 
     companion object {
-        private const val ESP32_URL = "http://172.20.10.5"
         private const val PREFS_NAME = "SleepSyncPrefs"
 
         private const val KEY_LED_ON = "led_is_on"
@@ -42,6 +48,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         private const val KEY_MUSIC_ON = "music_on"
         private const val KEY_MUSIC_TRACK = "music_track"
+
+        private const val KEY_ROCKER_ON = "rocker_on"
+        private const val KEY_ROCKER_SPEED = "rocker_speed"
     }
 
     private val colorOptions = listOf(
@@ -67,10 +76,13 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         "Pink" to "#ff8cc8",
         "White" to "#ffffff",
         "Warm White" to "#ffdba8",
-        "Soft Yellow" to "#fff3b0",
         "Red" to "#ff0000",
-        "Green" to "#00ff00"
+        "Green" to "#00ff00",
+        "Soft Yellow" to "#fff3b0"
     )
+
+    private lateinit var devicesRef: DatabaseReference
+    private lateinit var alertListener: ValueEventListener
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -82,8 +94,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val savedBrightness = prefs.getInt(KEY_LED_BRIGHTNESS, 80)
         val savedColorName = prefs.getString(KEY_LED_COLOR, "Purple") ?: "Purple"
         val savedAmbientOn = prefs.getBoolean(KEY_AMBIENT_ON, false)
+
         val savedMusicOn = prefs.getBoolean(KEY_MUSIC_ON, false)
         val savedMusicTrack = prefs.getInt(KEY_MUSIC_TRACK, 1)
+
+        val savedRockerOn = prefs.getBoolean(KEY_ROCKER_ON, false)
+        val savedRockerSpeed = prefs.getInt(KEY_ROCKER_SPEED, 180)
 
         isRestoringState = true
 
@@ -95,11 +111,36 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.brightness.progress = savedBrightness
         binding.brightness.isEnabled = savedLedOn
         binding.colorSpinner.isEnabled = savedLedOn
+
         binding.musicSwitch.isChecked = savedMusicOn
+
+        binding.rockerSwitch.isChecked = savedRockerOn
+        binding.rockerSpeed.progress = savedRockerSpeed
+
+        binding.email.setText(FirebaseAuth.getInstance().currentUser?.email ?: "")
+
+        listenForBabyName { name ->
+            if (_binding == null) return@listenForBabyName
+            binding.babyNameInput.setText(name)
+            binding.settingsTitle.text = "$name’s Settings ⚙️"
+            UserPrefs.saveName(requireContext(), name)
+        }
 
         isRestoringState = false
 
         startAutomationListener()
+
+        binding.saveNameButton.setOnClickListener {
+            val name = binding.babyNameInput.text.toString().trim()
+            if (name.isNotEmpty()) {
+                saveBabyName(name)
+                UserPrefs.saveName(requireContext(), name)
+                binding.settingsTitle.text = "$name’s Settings ⚙️"
+                Toast.makeText(requireContext(), "Saved!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(requireContext(), "Enter a name", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         binding.lightSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (isRestoringState) return@setOnCheckedChangeListener
@@ -167,11 +208,84 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             }
         }
 
+        binding.rockerSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isRestoringState) return@setOnCheckedChangeListener
+
+            prefs.edit()
+                .putBoolean(KEY_ROCKER_ON, isChecked)
+                .apply()
+
+            lifecycleScope.launch {
+                val result = DeviceActionManager.setRocker(
+                    isOn = isChecked,
+                    speed = binding.rockerSpeed.progress,
+                    direction = "forward"
+                )
+                if (isAdded) {
+                    Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        binding.rockerSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                prefs.edit()
+                    .putInt(KEY_ROCKER_SPEED, progress)
+                    .apply()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                if (isRestoringState) return
+
+                lifecycleScope.launch {
+                    val result = DeviceActionManager.setRocker(
+                        isOn = binding.rockerSwitch.isChecked,
+                        speed = binding.rockerSpeed.progress,
+                        direction = "forward"
+                    )
+                    if (isAdded) {
+                        Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        })
+
         binding.logoutButton.setOnClickListener {
             FirebaseAuth.getInstance().signOut()
             Toast.makeText(requireContext(), "Logged out", Toast.LENGTH_SHORT).show()
             findNavController().navigate(R.id.loginFragment)
         }
+    }
+
+    private fun saveBabyName(name: String) {
+        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+
+        FirebaseDatabase
+            .getInstance(databaseUrl)
+            .getReference("users")
+            .child(userId)
+            .child("babyName")
+            .setValue(name)
+    }
+
+    private fun listenForBabyName(onNameChanged: (String) -> Unit) {
+        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+
+        FirebaseDatabase
+            .getInstance(databaseUrl)
+            .getReference("users")
+            .child(userId)
+            .child("babyName")
+            .addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val name = snapshot.getValue(String::class.java) ?: "Baby"
+                    onNameChanged(name)
+                }
+
+                override fun onCancelled(error: DatabaseError) {}
+            })
     }
 
     private fun setupMusicTrackSpinner(savedTrack: Int) {
@@ -206,7 +320,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
                     lifecycleScope.launch {
                         DeviceActionManager.setSpeakerTrack(track)
-
                         if (binding.musicSwitch.isChecked) {
                             DeviceActionManager.setSpeaker(true)
                         }
@@ -269,11 +382,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             val message = withContext(Dispatchers.IO) {
                 try {
                     val urlString = if (!isOn) {
-                        "$ESP32_URL/led/set?mode=off"
+                        "$esp32Url/led/set?mode=off"
                     } else {
                         val encodedColor = URLEncoder.encode(colorHex, "UTF-8")
                         val mode = if (binding.ambientSwitch.isChecked) "ambient" else "indefinite"
-                        "$ESP32_URL/led/set?color=$encodedColor&brightness=$brightness&mode=$mode"
+                        "$esp32Url/led/set?color=$encodedColor&brightness=$brightness&mode=$mode"
                     }
 
                     val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
@@ -302,14 +415,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     }
 
     private fun startAutomationListener() {
-        val dbRef = FirebaseDatabase
-            .getInstance(DATABASE_URL)
+        devicesRef = FirebaseDatabase
+            .getInstance(databaseUrl)
             .getReference("devices")
             .child("crib1")
 
-        dbRef.child("alert").addValueEventListener(object : ValueEventListener {
+        alertListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val alert = snapshot.getValue(Boolean::class.java) ?: false
+                val alert = snapshot.child("alert").getValue(Boolean::class.java) ?: false
 
                 if (!hasSeenInitialAlertValue) {
                     hasSeenInitialAlertValue = true
@@ -333,12 +446,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                     ).show()
                 }
             }
-        })
+        }
+
+        devicesRef.child("alert").addValueEventListener(alertListener)
     }
 
     private fun runCryDetectedAutomations() {
         val automationRef = FirebaseDatabase
-            .getInstance(DATABASE_URL)
+            .getInstance(databaseUrl)
             .getReference("automations")
             .child("crib1")
             .child("onCryDetected")
@@ -392,6 +507,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        if (::alertListener.isInitialized && ::devicesRef.isInitialized) {
+            devicesRef.child("alert").removeEventListener(alertListener)
+        }
         _binding = null
     }
 }

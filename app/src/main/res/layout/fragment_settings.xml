@@ -14,6 +14,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:id="@+id/settingsTitle"
             android:text="Settings"
             android:textColor="#FFFFFF"
             android:textSize="30sp"
@@ -42,27 +43,16 @@
                     android:textSize="20sp" />
 
                 <EditText
-                    android:id="@+id/babyName"
+                    android:id="@+id/babyNameInput"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/input_bg"
-                    android:hint="Baby Name"
-                    android:padding="12dp"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#F3E7FF" />
+                    android:layout_height="wrap_content"
+                    android:hint="Enter baby's name" />
 
-                <EditText
-                    android:id="@+id/babyAge"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/input_bg"
-                    android:hint="Age (months)"
-                    android:inputType="number"
-                    android:padding="12dp"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#F3E7FF" />
+                <Button
+                    android:id="@+id/saveNameButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Save Name" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>

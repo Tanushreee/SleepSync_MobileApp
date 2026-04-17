@@ -13,6 +13,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.sleepsync.DeviceActionManager
 import com.example.sleepsync.R
+import com.example.sleepsync.UserPrefs
 import com.example.sleepsync.databinding.FragmentNotificationsBinding
 import com.google.firebase.database.*
 import kotlinx.coroutines.launch
@@ -37,6 +38,9 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentNotificationsBinding.bind(view)
 
+        val babyName = UserPrefs.getName(requireContext())
+        binding.pageTitle.text = "$babyName’s Alerts 🔔"
+
         createNotificationChannel()
 
         binding.emptyState.visibility = View.VISIBLE
@@ -50,6 +54,8 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
 
         valueEventListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                val babyName = UserPrefs.getName(requireContext())
+
                 val alert = snapshot.child("alert").getValue(Boolean::class.java) ?: false
                 val message = snapshot.child("message").getValue(String::class.java) ?: "No alert"
                 val peak = snapshot.child("peakToPeak").getValue(Long::class.java)?.toInt() ?: 0
@@ -57,15 +63,21 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
 
                 Log.d(TAG, "alert=$alert message=$message peak=$peak")
 
+                binding.pageTitle.text = "$babyName’s Alerts 🔔"
+
                 if (message != "No alert") {
                     binding.alertCard.visibility = View.VISIBLE
-                    binding.alertTitle.text = "Crying detected"
+                    binding.alertLabel.text = "RED ALERT"
+                    binding.alertTitle.text = "$babyName is crying 😢"
                     binding.alertMessage.text = "$message\nSound level: $peak"
                     binding.alertTime.text = "Timestamp: $timestamp"
                     binding.emptyState.visibility = View.GONE
 
                     if (!notificationSent && alert) {
-                        sendNotification("SleepSync", "Baby is crying!")
+                        sendNotification(
+                            "$babyName Alert",
+                            "$babyName is crying 😢"
+                        )
                         notificationSent = true
                         runCryDetectedAutomations()
                     }
@@ -134,6 +146,8 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
             .child("onCryDetected")
 
         automationRef.get().addOnSuccessListener { snapshot ->
+            val babyName = UserPrefs.getName(requireContext())
+
             val ledEnabled = snapshot.child("led/enabled").getValue(Boolean::class.java) ?: false
             val ledColor = snapshot.child("led/color").getValue(String::class.java) ?: "#d98eff"
             val ledBrightness = snapshot.child("led/brightness").getValue(Int::class.java) ?: 80
@@ -145,34 +159,40 @@ class NotificationsFragment : Fragment(R.layout.fragment_notifications) {
                 snapshot.child("audio/enabled").getValue(Boolean::class.java) ?: false
 
             viewLifecycleOwner.lifecycleScope.launch {
-                val messages = mutableListOf<String>()
+                val actions = mutableListOf<String>()
 
-                if (ledEnabled) {
-                    messages += DeviceActionManager.setLed(
-                        isOn = true,
-                        brightness = ledBrightness,
-                        colorHex = ledColor
-                    )
+                if (audioEnabled) {
+                    DeviceActionManager.setSpeaker(true)
+                    actions += "music started"
                 }
 
                 if (rockerEnabled) {
-                    messages += DeviceActionManager.setRocker(
+                    DeviceActionManager.setRocker(
                         isOn = true,
                         speed = 180,
                         direction = "forward"
                     )
+                    actions += "rocking started"
                 }
 
-                if (audioEnabled) {
-                    messages += DeviceActionManager.setSpeaker(true)
+                if (ledEnabled) {
+                    DeviceActionManager.setLed(
+                        isOn = true,
+                        brightness = ledBrightness,
+                        colorHex = ledColor
+                    )
+                    actions += "light started"
                 }
 
-                if (isAdded && messages.isNotEmpty()) {
-                    Toast.makeText(
-                        requireContext(),
-                        messages.joinToString(" | "),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                if (isAdded) {
+                    val finalMessage = if (actions.isNotEmpty()) {
+                        "$babyName is crying → ${actions.joinToString(" → ")}"
+                    } else {
+                        "$babyName is crying 😢"
+                    }
+
+                    binding.alertMessage.text = finalMessage
+                    Toast.makeText(requireContext(), finalMessage, Toast.LENGTH_LONG).show()
                 }
             }
         }.addOnFailureListener {
