@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#050B2C">
@@ -21,71 +20,30 @@
             android:textStyle="bold"
             android:layout_marginBottom="14dp" />
 
+        <Button
+            android:id="@+id/clearAlertButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear History"
+            android:textAllCaps="false"
+            android:layout_marginBottom="12dp" />
+
         <TextView
             android:id="@+id/emptyState"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="No alerts right now"
+            android:text="No alerts yet"
             android:textColor="#F5E9FF"
             android:textSize="16sp"
             android:padding="12dp"
             android:visibility="visible" />
 
         <LinearLayout
-            android:id="@+id/alertCard"
+            android:id="@+id/notificationsContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#D14D72"
-            android:padding="14dp"
-            android:layout_marginTop="12dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/alertLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="RED ALERT"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/alertTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Crying detected"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="18sp"
-                android:layout_marginTop="6dp" />
-
-            <TextView
-                android:id="@+id/alertMessage"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Waiting for Firebase..."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:layout_marginTop="6dp" />
-
-            <TextView
-                android:id="@+id/alertTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Timestamp"
-                android:textColor="#FFE6EE"
-                android:textSize="13sp"
-                android:layout_marginTop="8dp" />
-
-            <Button
-                android:id="@+id/clearAlertButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Clear"
-                android:textAllCaps="false"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
+            android:visibility="gone" />
 
     </LinearLayout>
 </ScrollView>

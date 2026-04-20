@@ -32,8 +32,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private val binding get() = _binding!!
 
     private val databaseUrl = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
-    private val esp32Url = "http://172.20.10.5"
 
+    private val esp32Url = "http://172.20.10.5" // Roa'a's Link
+    //private val esp32Url = "http://172.20.10.2" // Mary's Link
     private var lastAlertState = false
     private var hasSeenInitialAlertValue = false
     private var isRestoringState = false
@@ -66,8 +67,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     private val musicTrackOptions = listOf(
         "You Are My Sunshine",
-        "White Noise",
-        "Piano Lullaby"
+        "Piano Lullaby",
+        "Twinkle Twinkle Little Star"
     )
 
     private val colorMap = mapOf(
@@ -115,7 +116,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.musicSwitch.isChecked = savedMusicOn
 
         binding.rockerSwitch.isChecked = savedRockerOn
-        binding.rockerSpeed.progress = savedRockerSpeed
 
         binding.email.setText(FirebaseAuth.getInstance().currentUser?.email ?: "")
 
@@ -218,39 +218,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             lifecycleScope.launch {
                 val result = DeviceActionManager.setRocker(
                     isOn = isChecked,
-                    speed = binding.rockerSpeed.progress,
-                    direction = "forward"
                 )
                 if (isAdded) {
                     Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
                 }
             }
         }
-
-        binding.rockerSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                prefs.edit()
-                    .putInt(KEY_ROCKER_SPEED, progress)
-                    .apply()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                if (isRestoringState) return
-
-                lifecycleScope.launch {
-                    val result = DeviceActionManager.setRocker(
-                        isOn = binding.rockerSwitch.isChecked,
-                        speed = binding.rockerSpeed.progress,
-                        direction = "forward"
-                    )
-                    if (isAdded) {
-                        Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        })
 
         binding.logoutButton.setOnClickListener {
             FirebaseAuth.getInstance().signOut()
@@ -480,9 +453,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 if (rockerEnabled) {
                     DeviceActionManager.setRocker(
                         isOn = true,
-                        speed = 180,
-                        direction = "forward"
-                    )
+                                   )
                 }
 
                 if (audioEnabled) {

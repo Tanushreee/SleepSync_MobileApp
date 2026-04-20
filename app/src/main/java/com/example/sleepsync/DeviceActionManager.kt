@@ -8,8 +8,8 @@ import java.net.URL
 
 object DeviceActionManager {
 
-    private const val ESP32_URL = "http://172.20.10.5"
-
+    private const val ESP32_URL = "http://172.20.10.5" // Roa'a's Link
+    //private const val ESP32_URL = "http://172.20.10.2" // Mary's Link
     private fun sendGet(urlString: String): String {
         val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -47,22 +47,30 @@ object DeviceActionManager {
         }
     }
 
-    suspend fun setRocker(
-        isOn: Boolean,
-        speed: Int = 200,
-        direction: String = "forward"
-    ): String = withContext(Dispatchers.IO) {
-        try {
-            val state = if (isOn) "on" else "off"
-            val safeSpeed = speed.coerceIn(0, 255)
-            val safeDirection = if (direction == "reverse") "reverse" else "forward"
+    suspend fun setRocker(isOn: Boolean): String {
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = if (isOn) {
+                    "$ESP32_URL/motor/set?state=on"
+                } else {
+                    "$ESP32_URL/motor/set?state=off"
+                }
 
-            val urlString =
-                "$ESP32_URL/motor/set?state=$state&direction=$safeDirection&speed=$safeSpeed"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                }
 
-            "Rocker: ${sendGet(urlString)}"
-        } catch (e: Exception) {
-            "Rocker error: ${e.localizedMessage ?: "Unknown error"}"
+                val code = connection.responseCode
+                connection.disconnect()
+
+                if (code in 200..299) "Rocker updated"
+                else "ESP32 request failed: HTTP $code"
+
+            } catch (e: Exception) {
+                "Error: ${e.localizedMessage ?: "Unknown error"}"
+            }
         }
     }
 
@@ -86,8 +94,6 @@ object DeviceActionManager {
             ),
             setRocker(
                 isOn = true,
-                speed = 180,
-                direction = "forward"
             )
         )
     }

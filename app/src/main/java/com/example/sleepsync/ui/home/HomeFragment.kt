@@ -14,7 +14,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
-    private val cameraUrl = "http://172.20.10.6"
+    private val cameraUrl = "http://172.20.10.6" // Roa'a's Link
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
