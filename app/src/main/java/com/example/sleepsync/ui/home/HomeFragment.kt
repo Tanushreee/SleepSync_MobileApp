@@ -5,9 +5,16 @@ import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.example.sleepsync.DeviceActionManager
 import com.example.sleepsync.R
 import com.example.sleepsync.UserPrefs
 import com.example.sleepsync.databinding.FragmentHomeBinding
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment(R.layout.fragment_home) {
 
@@ -15,6 +22,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val binding get() = _binding!!
 
     private val cameraUrl = "http://172.20.10.6" // Roa'a's Link
+    private val databaseUrl = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
+
+    private var cryingListener: ValueEventListener? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -30,6 +40,39 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         webView.settings.domStorageEnabled = true
         webView.settings.loadsImagesAutomatically = true
         webView.webViewClient = WebViewClient()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            DeviceActionManager.uiState.collect { state ->
+                if (_binding == null) return@collect
+
+                binding.rockerChip.text =
+                    if (state.rockerOn) "Rocker On" else "Rocker Off"
+
+                binding.musicChip.text =
+                    if (state.musicOn) "Music Vol ${state.musicVolume}" else "Music Off"
+
+                binding.lightChip.text =
+                    if (state.ledOn) "Light ${state.ledBrightness}%" else "Light Off"
+            }
+        }
+
+        val cryingRef = FirebaseDatabase
+            .getInstance(databaseUrl)
+            .getReference("devices")
+            .child("crib1")
+            .child("crying")
+
+        cryingListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (_binding == null) return
+                val crying = snapshot.getValue(Boolean::class.java) ?: false
+                binding.statusChip.text = if (crying) "Crying" else "Calm"
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        }
+
+        cryingRef.addValueEventListener(cryingListener!!)
 
         loadFreshCameraPage()
     }
@@ -50,6 +93,16 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     override fun onDestroyView() {
+        cryingListener?.let {
+            FirebaseDatabase
+                .getInstance(databaseUrl)
+                .getReference("devices")
+                .child("crib1")
+                .child("crying")
+                .removeEventListener(it)
+        }
+        cryingListener = null
+
         _binding?.cameraWebView?.apply {
             stopLoading()
             loadUrl("about:blank")

@@ -10,14 +10,16 @@ import java.net.URL
 
 object DeviceActionManager {
 
-    private const val ESP32_URL = "http://172.20.10.5" // Roa'a's Link
-    // private const val ESP32_URL = "http://172.20.10.2" // Mary's Link
+    private const val ESP32_URL = "http://172.20.10.5"
+    // private const val ESP32_URL = "http://172.20.10.2"
 
     data class DeviceUiState(
         val ledOn: Boolean = false,
         val musicOn: Boolean = false,
         val rockerOn: Boolean = false,
-        val musicVolume: Int = 30
+        val musicVolume: Int = 30,
+        val ledBrightness: Int = 80,
+        val rockerSpeedPercent: Int = 100
     )
 
     private val _uiState = MutableStateFlow(DeviceUiState())
@@ -27,26 +29,36 @@ object DeviceActionManager {
         ledOn: Boolean,
         musicOn: Boolean,
         rockerOn: Boolean,
-        musicVolume: Int
+        musicVolume: Int,
+        ledBrightness: Int = 80,
+        rockerSpeedPercent: Int = 100
     ) {
         _uiState.value = DeviceUiState(
             ledOn = ledOn,
             musicOn = musicOn,
             rockerOn = rockerOn,
-            musicVolume = musicVolume
+            musicVolume = musicVolume,
+            ledBrightness = ledBrightness,
+            rockerSpeedPercent = rockerSpeedPercent
         )
     }
 
-    private fun updateLedState(isOn: Boolean) {
-        _uiState.value = _uiState.value.copy(ledOn = isOn)
+    private fun updateLedState(isOn: Boolean, brightness: Int? = null) {
+        _uiState.value = _uiState.value.copy(
+            ledOn = isOn,
+            ledBrightness = brightness ?: _uiState.value.ledBrightness
+        )
     }
 
     private fun updateMusicState(isOn: Boolean) {
         _uiState.value = _uiState.value.copy(musicOn = isOn)
     }
 
-    private fun updateRockerState(isOn: Boolean) {
-        _uiState.value = _uiState.value.copy(rockerOn = isOn)
+    private fun updateRockerState(isOn: Boolean, speedPercent: Int? = null) {
+        _uiState.value = _uiState.value.copy(
+            rockerOn = isOn,
+            rockerSpeedPercent = speedPercent ?: _uiState.value.rockerSpeedPercent
+        )
     }
 
     private fun updateMusicVolumeState(volume: Int) {
@@ -79,18 +91,20 @@ object DeviceActionManager {
         ambientMode: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         try {
+            val safeBrightness = brightness.coerceIn(0, 100)
+
             val urlString = if (!isOn) {
                 "$ESP32_URL/led/set?mode=off"
             } else {
                 val encodedColor = URLEncoder.encode(colorHex, "UTF-8")
                 val mode = if (ambientMode) "ambient" else "indefinite"
-                "$ESP32_URL/led/set?color=$encodedColor&brightness=$brightness&mode=$mode"
+                "$ESP32_URL/led/set?color=$encodedColor&brightness=$safeBrightness&mode=$mode"
             }
 
             val result = "LED: ${sendGet(urlString)}"
 
             if (result.contains("Success")) {
-                updateLedState(isOn)
+                updateLedState(isOn, safeBrightness)
             }
 
             result
@@ -99,10 +113,16 @@ object DeviceActionManager {
         }
     }
 
-    suspend fun setRocker(isOn: Boolean): String = withContext(Dispatchers.IO) {
+    suspend fun setRocker(
+        isOn: Boolean,
+        speedPercent: Int = _uiState.value.rockerSpeedPercent
+    ): String = withContext(Dispatchers.IO) {
         try {
+            val safePercent = speedPercent.coerceIn(0, 100)
+            val speed255 = ((safePercent / 100.0) * 255).toInt().coerceIn(0, 255)
+
             val url = if (isOn) {
-                "$ESP32_URL/motor/set?state=on"
+                "$ESP32_URL/motor/set?state=on&speed=$speed255"
             } else {
                 "$ESP32_URL/motor/set?state=off"
             }
@@ -117,7 +137,7 @@ object DeviceActionManager {
             connection.disconnect()
 
             if (code in 200..299) {
-                updateRockerState(isOn)
+                updateRockerState(isOn, safePercent)
                 "Rocker updated"
             } else {
                 "ESP32 request failed: HTTP $code"
@@ -166,20 +186,5 @@ object DeviceActionManager {
         } catch (e: Exception) {
             "Speaker track error: ${e.localizedMessage ?: "Unknown error"}"
         }
-    }
-
-    suspend fun runCryDetectedActions(): List<String> = withContext(Dispatchers.IO) {
-        listOf(
-            setSpeakerTrack(1),
-            setSpeakerVolume(30),
-            setSpeaker(true),
-            setLed(
-                isOn = true,
-                brightness = 80,
-                colorHex = "#d98eff",
-                ambientMode = false
-            ),
-            setRocker(isOn = true)
-        )
     }
 }
