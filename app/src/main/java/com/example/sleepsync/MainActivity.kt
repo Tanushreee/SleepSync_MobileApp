@@ -15,11 +15,7 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 import com.example.sleepsync.databinding.ActivityMainBinding
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.DatabaseReference
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.*
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -29,11 +25,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var alertsRef: DatabaseReference
     private lateinit var alertsListener: ValueEventListener
 
-    private var latestSeenTimestamp: Long = 0L
+    private lateinit var deviceAlertRef: DatabaseReference
+    private lateinit var deviceAlertListener: ValueEventListener
 
-    private var isSpeakerOn = false
-    private var isRockerOn = false
-    private var isLedOn = false
+    private var lastSeenAlertKey: String? = null
 
     companion object {
         private const val DATABASE_URL = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
@@ -50,6 +45,7 @@ class MainActivity : AppCompatActivity() {
 
         createNotificationChannel()
         startGlobalAlertsListener()
+        startDeviceAlertResetListener()
 
         val navView: BottomNavigationView = binding.navView
         val navController = findNavController(R.id.nav_host_fragment_activity_main)
@@ -76,42 +72,67 @@ class MainActivity : AppCompatActivity() {
             override fun onDataChange(snapshot: DataSnapshot) {
                 if (!snapshot.exists()) return
 
-                var newestTimestamp = latestSeenTimestamp
+                var newestKey: String? = null
                 var newestMessage = "Baby is crying"
-                var foundNewAlert = false
 
                 for (child in snapshot.children) {
                     if (child.key == "placeholder") continue
 
-                    val timestamp = child.child("timestamp").getValue(Long::class.java) ?: 0L
-                    val message = child.child("message").getValue(String::class.java) ?: "Baby is crying"
+                    newestKey = child.key
+                    newestMessage = child.child("message")
+                        .getValue(String::class.java) ?: "Baby is crying"
+                }
 
-                    if (timestamp > newestTimestamp) {
-                        newestTimestamp = timestamp
-                        newestMessage = message
-                        foundNewAlert = true
+                if (newestKey == null) return
+                if (newestKey == lastSeenAlertKey) return
+
+                FirebaseDatabase
+                    .getInstance(DATABASE_URL)
+                    .getReference("devices")
+                    .child("crib1")
+                    .child("babyDetectionEnabled")
+                    .get()
+                    .addOnSuccessListener { enabledSnapshot ->
+                        val detectionEnabled =
+                            enabledSnapshot.getValue(Boolean::class.java) ?: true
+
+                        if (!detectionEnabled) return@addOnSuccessListener
+
+                        lastSeenAlertKey = newestKey
+
+                        val babyName = UserPrefs.getName(this@MainActivity)
+
+                        sendNotification("$babyName Alert", newestMessage)
+                        runCryDetectedAutomations(babyName)
                     }
-                }
-
-                if (foundNewAlert) {
-                    latestSeenTimestamp = newestTimestamp
-
-                    val babyName = UserPrefs.getName(this@MainActivity)
-
-                    sendNotification(
-                        "$babyName Alert",
-                        newestMessage
-                    )
-
-                    runCryDetectedAutomations(babyName)
-                }
             }
 
-            override fun onCancelled(error: DatabaseError) {
-            }
+            override fun onCancelled(error: DatabaseError) {}
         }
 
         alertsRef.addValueEventListener(alertsListener)
+    }
+
+    private fun startDeviceAlertResetListener() {
+        deviceAlertRef = FirebaseDatabase
+            .getInstance(DATABASE_URL)
+            .getReference("devices")
+            .child("crib1")
+            .child("alert")
+
+        deviceAlertListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val alert = snapshot.getValue(Boolean::class.java) ?: false
+                if (!alert) {
+                    // reset so next cry triggers again
+                    println("Resetting automation state")
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        }
+
+        deviceAlertRef.addValueEventListener(deviceAlertListener)
     }
 
     private fun runCryDetectedAutomations(babyName: String) {
@@ -131,29 +152,26 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val actions = mutableListOf<String>()
 
-                if (audioEnabled && !isSpeakerOn) {
+                if (audioEnabled) {
                     val savedTrack = getSharedPreferences(PREFS_NAME, 0)
                         .getInt(KEY_MUSIC_TRACK, 1)
 
                     DeviceActionManager.setSpeakerTrack(savedTrack)
                     DeviceActionManager.setSpeaker(true)
-                    isSpeakerOn = true
                     actions += "music started"
                 }
 
-                if (rockerEnabled && !isRockerOn) {
+                if (rockerEnabled) {
                     DeviceActionManager.setRocker(isOn = true)
-                    isRockerOn = true
                     actions += "rocking started"
                 }
 
-                if (ledEnabled && !isLedOn) {
+                if (ledEnabled) {
                     DeviceActionManager.setLed(
                         isOn = true,
                         brightness = ledBrightness,
                         colorHex = ledColor
                     )
-                    isLedOn = true
                     actions += "light started"
                 }
 
@@ -166,12 +184,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun resetAutomationState() {
-        isSpeakerOn = false
-        isRockerOn = false
-        isLedOn = false
     }
 
     private fun createNotificationChannel() {
@@ -207,8 +219,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+
         if (::alertsRef.isInitialized && ::alertsListener.isInitialized) {
             alertsRef.removeEventListener(alertsListener)
+        }
+
+        if (::deviceAlertRef.isInitialized && ::deviceAlertListener.isInitialized) {
+            deviceAlertRef.removeEventListener(deviceAlertListener)
         }
     }
 }

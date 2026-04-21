@@ -1,6 +1,8 @@
 package com.example.sleepsync
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URLEncoder
@@ -9,7 +11,48 @@ import java.net.URL
 object DeviceActionManager {
 
     private const val ESP32_URL = "http://172.20.10.5" // Roa'a's Link
-    //private const val ESP32_URL = "http://172.20.10.2" // Mary's Link
+    // private const val ESP32_URL = "http://172.20.10.2" // Mary's Link
+
+    data class DeviceUiState(
+        val ledOn: Boolean = false,
+        val musicOn: Boolean = false,
+        val rockerOn: Boolean = false,
+        val musicVolume: Int = 30
+    )
+
+    private val _uiState = MutableStateFlow(DeviceUiState())
+    val uiState: StateFlow<DeviceUiState> = _uiState
+
+    fun initializeState(
+        ledOn: Boolean,
+        musicOn: Boolean,
+        rockerOn: Boolean,
+        musicVolume: Int
+    ) {
+        _uiState.value = DeviceUiState(
+            ledOn = ledOn,
+            musicOn = musicOn,
+            rockerOn = rockerOn,
+            musicVolume = musicVolume
+        )
+    }
+
+    private fun updateLedState(isOn: Boolean) {
+        _uiState.value = _uiState.value.copy(ledOn = isOn)
+    }
+
+    private fun updateMusicState(isOn: Boolean) {
+        _uiState.value = _uiState.value.copy(musicOn = isOn)
+    }
+
+    private fun updateRockerState(isOn: Boolean) {
+        _uiState.value = _uiState.value.copy(rockerOn = isOn)
+    }
+
+    private fun updateMusicVolumeState(volume: Int) {
+        _uiState.value = _uiState.value.copy(musicVolume = volume)
+    }
+
     private fun sendGet(urlString: String): String {
         val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -32,45 +75,56 @@ object DeviceActionManager {
     suspend fun setLed(
         isOn: Boolean,
         brightness: Int,
-        colorHex: String
+        colorHex: String,
+        ambientMode: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         try {
             val urlString = if (!isOn) {
                 "$ESP32_URL/led/set?mode=off"
             } else {
                 val encodedColor = URLEncoder.encode(colorHex, "UTF-8")
-                "$ESP32_URL/led/set?color=$encodedColor&brightness=$brightness&mode=indefinite"
+                val mode = if (ambientMode) "ambient" else "indefinite"
+                "$ESP32_URL/led/set?color=$encodedColor&brightness=$brightness&mode=$mode"
             }
-            "LED: ${sendGet(urlString)}"
+
+            val result = "LED: ${sendGet(urlString)}"
+
+            if (result.contains("Success")) {
+                updateLedState(isOn)
+            }
+
+            result
         } catch (e: Exception) {
             "LED error: ${e.localizedMessage ?: "Unknown error"}"
         }
     }
 
-    suspend fun setRocker(isOn: Boolean): String {
-        return withContext(Dispatchers.IO) {
-            try {
-                val url = if (isOn) {
-                    "$ESP32_URL/motor/set?state=on"
-                } else {
-                    "$ESP32_URL/motor/set?state=off"
-                }
-
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                }
-
-                val code = connection.responseCode
-                connection.disconnect()
-
-                if (code in 200..299) "Rocker updated"
-                else "ESP32 request failed: HTTP $code"
-
-            } catch (e: Exception) {
-                "Error: ${e.localizedMessage ?: "Unknown error"}"
+    suspend fun setRocker(isOn: Boolean): String = withContext(Dispatchers.IO) {
+        try {
+            val url = if (isOn) {
+                "$ESP32_URL/motor/set?state=on"
+            } else {
+                "$ESP32_URL/motor/set?state=off"
             }
+
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+
+            val code = connection.responseCode
+            connection.disconnect()
+
+            if (code in 200..299) {
+                updateRockerState(isOn)
+                "Rocker updated"
+            } else {
+                "ESP32 request failed: HTTP $code"
+            }
+
+        } catch (e: Exception) {
+            "Error: ${e.localizedMessage ?: "Unknown error"}"
         }
     }
 
@@ -78,24 +132,31 @@ object DeviceActionManager {
         try {
             val endpoint = if (isOn) "play" else "stop"
             val urlString = "$ESP32_URL/speaker/$endpoint"
-            "Speaker: ${sendGet(urlString)}"
+            val result = "Speaker: ${sendGet(urlString)}"
+
+            if (result.contains("Success")) {
+                updateMusicState(isOn)
+            }
+
+            result
         } catch (e: Exception) {
             "Speaker error: ${e.localizedMessage ?: "Unknown error"}"
         }
     }
 
-    suspend fun runCryDetectedActions(): List<String> = withContext(Dispatchers.IO) {
-        listOf(
-            setSpeaker(true),
-            setLed(
-                isOn = true,
-                brightness = 80,
-                colorHex = "#d98eff"
-            ),
-            setRocker(
-                isOn = true,
-            )
-        )
+    suspend fun setSpeakerVolume(volume: Int): String = withContext(Dispatchers.IO) {
+        try {
+            val safeVolume = volume.coerceIn(0, 30)
+            val result = sendGet("$ESP32_URL/speaker/volume?value=$safeVolume")
+
+            if (result.contains("Success")) {
+                updateMusicVolumeState(safeVolume)
+            }
+
+            "Speaker volume: $result"
+        } catch (e: Exception) {
+            "Speaker volume error: ${e.localizedMessage ?: "Unknown error"}"
+        }
     }
 
     suspend fun setSpeakerTrack(track: Int): String = withContext(Dispatchers.IO) {
@@ -105,5 +166,20 @@ object DeviceActionManager {
         } catch (e: Exception) {
             "Speaker track error: ${e.localizedMessage ?: "Unknown error"}"
         }
+    }
+
+    suspend fun runCryDetectedActions(): List<String> = withContext(Dispatchers.IO) {
+        listOf(
+            setSpeakerTrack(1),
+            setSpeakerVolume(30),
+            setSpeaker(true),
+            setLed(
+                isOn = true,
+                brightness = 80,
+                colorHex = "#d98eff",
+                ambientMode = false
+            ),
+            setRocker(isOn = true)
+        )
     }
 }

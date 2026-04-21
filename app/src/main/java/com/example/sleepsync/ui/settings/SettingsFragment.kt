@@ -19,12 +19,7 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URLEncoder
-import java.net.URL
 
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
@@ -33,25 +28,21 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     private val databaseUrl = "https://sleepsync-auth-default-rtdb.firebaseio.com/"
 
-    private val esp32Url = "http://172.20.10.5" // Roa'a's Link
-    //private val esp32Url = "http://172.20.10.2" // Mary's Link
     private var lastAlertState = false
     private var hasSeenInitialAlertValue = false
     private var isRestoringState = false
 
     companion object {
         private const val PREFS_NAME = "SleepSyncPrefs"
-
         private const val KEY_LED_ON = "led_is_on"
         private const val KEY_LED_BRIGHTNESS = "led_brightness"
         private const val KEY_LED_COLOR = "led_color"
         private const val KEY_AMBIENT_ON = "ambient_on"
-
         private const val KEY_MUSIC_ON = "music_on"
         private const val KEY_MUSIC_TRACK = "music_track"
-
+        private const val KEY_MUSIC_VOLUME = "music_volume"
         private const val KEY_ROCKER_ON = "rocker_on"
-        private const val KEY_ROCKER_SPEED = "rocker_speed"
+        private const val KEY_BABY_DETECTION_ON = "baby_detection_on"
     }
 
     private val colorOptions = listOf(
@@ -90,17 +81,22 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         _binding = FragmentSettingsBinding.bind(view)
 
         val prefs = requireContext().getSharedPreferences(PREFS_NAME, 0)
-
         val savedLedOn = prefs.getBoolean(KEY_LED_ON, true)
         val savedBrightness = prefs.getInt(KEY_LED_BRIGHTNESS, 80)
         val savedColorName = prefs.getString(KEY_LED_COLOR, "Purple") ?: "Purple"
         val savedAmbientOn = prefs.getBoolean(KEY_AMBIENT_ON, false)
-
         val savedMusicOn = prefs.getBoolean(KEY_MUSIC_ON, false)
         val savedMusicTrack = prefs.getInt(KEY_MUSIC_TRACK, 1)
-
+        val savedMusicVolume = prefs.getInt(KEY_MUSIC_VOLUME, 30)
         val savedRockerOn = prefs.getBoolean(KEY_ROCKER_ON, false)
-        val savedRockerSpeed = prefs.getInt(KEY_ROCKER_SPEED, 180)
+        val savedBabyDetectionOn = prefs.getBoolean(KEY_BABY_DETECTION_ON, true)
+
+        DeviceActionManager.initializeState(
+            ledOn = savedLedOn,
+            musicOn = savedMusicOn,
+            rockerOn = savedRockerOn,
+            musicVolume = savedMusicVolume
+        )
 
         isRestoringState = true
 
@@ -112,12 +108,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.brightness.progress = savedBrightness
         binding.brightness.isEnabled = savedLedOn
         binding.colorSpinner.isEnabled = savedLedOn
-
         binding.musicSwitch.isChecked = savedMusicOn
-
+        binding.musicVolume.progress = savedMusicVolume
         binding.rockerSwitch.isChecked = savedRockerOn
-
+        binding.babyDetectionSwitch.isChecked = savedBabyDetectionOn
         binding.email.setText(FirebaseAuth.getInstance().currentUser?.email ?: "")
+
+        FirebaseDatabase
+            .getInstance(databaseUrl)
+            .getReference("devices")
+            .child("crib1")
+            .child("babyDetectionEnabled")
+            .setValue(savedBabyDetectionOn)
 
         listenForBabyName { name ->
             if (_binding == null) return@listenForBabyName
@@ -127,6 +129,24 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
 
         isRestoringState = false
+
+        viewLifecycleOwner.lifecycleScope.launchWhenStarted {
+            DeviceActionManager.uiState.collect { state ->
+                if (_binding == null) return@collect
+
+                isRestoringState = true
+
+                binding.lightSwitch.isChecked = state.ledOn
+                binding.musicSwitch.isChecked = state.musicOn
+                binding.rockerSwitch.isChecked = state.rockerOn
+                binding.musicVolume.progress = state.musicVolume
+
+                binding.brightness.isEnabled = state.ledOn
+                binding.colorSpinner.isEnabled = state.ledOn
+
+                isRestoringState = false
+            }
+        }
 
         startAutomationListener()
 
@@ -142,6 +162,27 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             }
         }
 
+        binding.babyDetectionSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isRestoringState) return@setOnCheckedChangeListener
+
+            prefs.edit()
+                .putBoolean(KEY_BABY_DETECTION_ON, isChecked)
+                .apply()
+
+            FirebaseDatabase
+                .getInstance(databaseUrl)
+                .getReference("devices")
+                .child("crib1")
+                .child("babyDetectionEnabled")
+                .setValue(isChecked)
+
+            Toast.makeText(
+                requireContext(),
+                if (isChecked) "Baby detection alarm enabled" else "Baby detection alarm disabled",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
         binding.lightSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (isRestoringState) return@setOnCheckedChangeListener
 
@@ -152,11 +193,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 .putBoolean(KEY_LED_ON, isChecked)
                 .apply()
 
-            sendLedSettingsToEsp32(
-                isOn = isChecked,
-                brightness = binding.brightness.progress,
-                colorHex = getSelectedColorHex()
-            )
+            lifecycleScope.launch {
+                val result = DeviceActionManager.setLed(
+                    isOn = isChecked,
+                    brightness = binding.brightness.progress,
+                    colorHex = getSelectedColorHex(),
+                    ambientMode = binding.ambientSwitch.isChecked
+                )
+
+                if (isAdded) {
+                    Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         binding.ambientSwitch.setOnCheckedChangeListener { _, isChecked ->
@@ -166,11 +214,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 .putBoolean(KEY_AMBIENT_ON, isChecked)
                 .apply()
 
-            sendLedSettingsToEsp32(
-                isOn = binding.lightSwitch.isChecked,
-                brightness = binding.brightness.progress,
-                colorHex = getSelectedColorHex()
-            )
+            lifecycleScope.launch {
+                val result = DeviceActionManager.setLed(
+                    isOn = binding.lightSwitch.isChecked,
+                    brightness = binding.brightness.progress,
+                    colorHex = getSelectedColorHex(),
+                    ambientMode = isChecked
+                )
+
+                if (isAdded) {
+                    Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         binding.brightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -185,11 +240,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 if (isRestoringState) return
 
-                sendLedSettingsToEsp32(
-                    isOn = binding.lightSwitch.isChecked,
-                    brightness = binding.brightness.progress,
-                    colorHex = getSelectedColorHex()
-                )
+                lifecycleScope.launch {
+                    val result = DeviceActionManager.setLed(
+                        isOn = binding.lightSwitch.isChecked,
+                        brightness = binding.brightness.progress,
+                        colorHex = getSelectedColorHex(),
+                        ambientMode = binding.ambientSwitch.isChecked
+                    )
+
+                    if (isAdded) {
+                        Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         })
 
@@ -201,12 +263,52 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 .apply()
 
             lifecycleScope.launch {
+                if (isChecked) {
+                    val volume = prefs.getInt(KEY_MUSIC_VOLUME, 30)
+                    val track = prefs.getInt(KEY_MUSIC_TRACK, 1)
+
+                    DeviceActionManager.setSpeakerTrack(track)
+                    DeviceActionManager.setSpeakerVolume(volume)
+                }
+
                 val result = DeviceActionManager.setSpeaker(isChecked)
+
                 if (isAdded) {
                     Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
                 }
             }
         }
+
+        binding.musicVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                prefs.edit()
+                    .putInt(KEY_MUSIC_VOLUME, progress)
+                    .apply()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                if (isRestoringState) return
+
+                lifecycleScope.launch {
+                    val volume = binding.musicVolume.progress
+                    val result = DeviceActionManager.setSpeakerVolume(volume)
+
+                    if (binding.musicSwitch.isChecked) {
+                        DeviceActionManager.setSpeakerTrack(
+                            prefs.getInt(KEY_MUSIC_TRACK, 1)
+                        )
+                        DeviceActionManager.setSpeakerVolume(volume)
+                        DeviceActionManager.setSpeaker(true)
+                    }
+
+                    if (isAdded) {
+                        Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        })
 
         binding.rockerSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (isRestoringState) return@setOnCheckedChangeListener
@@ -216,9 +318,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 .apply()
 
             lifecycleScope.launch {
-                val result = DeviceActionManager.setRocker(
-                    isOn = isChecked,
-                )
+                val result = DeviceActionManager.setRocker(isOn = isChecked)
+
                 if (isAdded) {
                     Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
                 }
@@ -292,7 +393,13 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                         .apply()
 
                     lifecycleScope.launch {
+                        val volume = requireContext()
+                            .getSharedPreferences(PREFS_NAME, 0)
+                            .getInt(KEY_MUSIC_VOLUME, 30)
+
                         DeviceActionManager.setSpeakerTrack(track)
+                        DeviceActionManager.setSpeakerVolume(volume)
+
                         if (binding.musicSwitch.isChecked) {
                             DeviceActionManager.setSpeaker(true)
                         }
@@ -332,12 +439,17 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                     .putString(KEY_LED_COLOR, selectedColorName)
                     .apply()
 
-                if (_binding != null) {
-                    sendLedSettingsToEsp32(
+                lifecycleScope.launch {
+                    val result = DeviceActionManager.setLed(
                         isOn = binding.lightSwitch.isChecked,
                         brightness = binding.brightness.progress,
-                        colorHex = getSelectedColorHex()
+                        colorHex = getSelectedColorHex(),
+                        ambientMode = binding.ambientSwitch.isChecked
                     )
+
+                    if (isAdded) {
+                        Toast.makeText(requireContext(), result, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
 
@@ -348,43 +460,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private fun getSelectedColorHex(): String {
         val selectedName = binding.colorSpinner.selectedItem?.toString() ?: "Purple"
         return colorMap[selectedName] ?: "#d98eff"
-    }
-
-    private fun sendLedSettingsToEsp32(isOn: Boolean, brightness: Int, colorHex: String) {
-        lifecycleScope.launch {
-            val message = withContext(Dispatchers.IO) {
-                try {
-                    val urlString = if (!isOn) {
-                        "$esp32Url/led/set?mode=off"
-                    } else {
-                        val encodedColor = URLEncoder.encode(colorHex, "UTF-8")
-                        val mode = if (binding.ambientSwitch.isChecked) "ambient" else "indefinite"
-                        "$esp32Url/led/set?color=$encodedColor&brightness=$brightness&mode=$mode"
-                    }
-
-                    val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 5000
-                        readTimeout = 5000
-                    }
-
-                    val code = connection.responseCode
-                    connection.disconnect()
-
-                    if (code in 200..299) {
-                        "Saved to ESP32"
-                    } else {
-                        "ESP32 request failed: HTTP $code"
-                    }
-                } catch (e: Exception) {
-                    "Error: ${e.localizedMessage ?: "Unknown error"}"
-                }
-            }
-
-            if (isAdded) {
-                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
-            }
-        }
     }
 
     private fun startAutomationListener() {
@@ -442,27 +517,40 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 snapshot.child("audio/enabled").getValue(Boolean::class.java) ?: false
 
             lifecycleScope.launch {
+                val prefs = requireContext().getSharedPreferences(PREFS_NAME, 0)
+
                 if (ledEnabled) {
                     DeviceActionManager.setLed(
                         isOn = true,
                         brightness = binding.brightness.progress,
-                        colorHex = getSelectedColorHex()
+                        colorHex = getSelectedColorHex(),
+                        ambientMode = binding.ambientSwitch.isChecked
                     )
+
+                    prefs.edit()
+                        .putBoolean(KEY_LED_ON, true)
+                        .apply()
                 }
 
                 if (rockerEnabled) {
-                    DeviceActionManager.setRocker(
-                        isOn = true,
-                                   )
+                    DeviceActionManager.setRocker(isOn = true)
+
+                    prefs.edit()
+                        .putBoolean(KEY_ROCKER_ON, true)
+                        .apply()
                 }
 
                 if (audioEnabled) {
-                    val savedTrack = requireContext()
-                        .getSharedPreferences(PREFS_NAME, 0)
-                        .getInt(KEY_MUSIC_TRACK, 1)
+                    val savedTrack = prefs.getInt(KEY_MUSIC_TRACK, 1)
+                    val savedVolume = prefs.getInt(KEY_MUSIC_VOLUME, 30)
 
                     DeviceActionManager.setSpeakerTrack(savedTrack)
+                    DeviceActionManager.setSpeakerVolume(savedVolume)
                     DeviceActionManager.setSpeaker(true)
+
+                    prefs.edit()
+                        .putBoolean(KEY_MUSIC_ON, true)
+                        .apply()
                 }
             }
         }.addOnFailureListener { e ->
