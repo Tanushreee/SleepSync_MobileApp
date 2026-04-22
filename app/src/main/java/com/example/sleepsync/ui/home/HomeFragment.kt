@@ -60,13 +60,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             .getInstance(databaseUrl)
             .getReference("devices")
             .child("crib1")
-            .child("crying")
+            .child("babyDetectionEnabled")
 
         cryingListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 if (_binding == null) return
-                val crying = snapshot.getValue(Boolean::class.java) ?: false
-                binding.statusChip.text = if (crying) "Crying" else "Calm"
+
+                val enabled = snapshot.getValue(Boolean::class.java) ?: true
+                binding.statusChip.text =
+                    if (enabled) "Cry Detection On" else "Cry Detection Off"
             }
 
             override fun onCancelled(error: DatabaseError) {}
@@ -98,7 +100,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 .getInstance(databaseUrl)
                 .getReference("devices")
                 .child("crib1")
-                .child("crying")
+                .child("babyDetectionEnabled")
                 .removeEventListener(it)
         }
         cryingListener = null

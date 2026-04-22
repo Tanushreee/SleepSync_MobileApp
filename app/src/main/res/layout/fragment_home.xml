@@ -46,7 +46,7 @@
                 android:id="@+id/statusChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Calm"
+                android:text="Cry Detection On"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
                 android:textSize="13sp"
